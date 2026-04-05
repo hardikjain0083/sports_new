@@ -1,0 +1,15 @@
+[
+  {
+    "index": 0,
+    "timestamp": 1775394096,
+    "content_hash": "eceafedd7a5a3e066765395db41613c404d29f68fd0da920c636a2ee7f6d5ffe",
+    "previous_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "metadata": {
+      "owner": "Demo Rights Holder",
+      "action": "register",
+      "content_id": "832519ba-b0a3-4d9b-a864-d41f79b14b6a",
+      "verification_hash": "f65b97c81fa2e2ee0351e88fcdc49007e0e21f6cb3f93984da5ce31b252d47ad"
+    },
+    "block_hash": "0f1934926c5b95f785bcc092da95b956ac7ca0d8dfda3ca1c806b899af9adea5"
+  }
+]

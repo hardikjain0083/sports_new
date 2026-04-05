@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background: radial-gradient(ellipse 120% 80% at 50% -20%, #153044 0%, #050a0e 45%);
+  min-height: 100vh;
+}
+
+.glass {
+  @apply bg-pitch-900/80 backdrop-blur-md border border-pitch-line/60 rounded-xl;
+}
+
+.stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 8px,
+    rgba(30, 58, 95, 0.12) 8px,
+    rgba(30, 58, 95, 0.12) 16px
+  );
+}
