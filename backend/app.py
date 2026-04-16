@@ -22,6 +22,8 @@ from werkzeug.utils import secure_filename
 import blockchain as chain_mod
 import db
 import detect as detect_mod
+import web_3_gateway
+import ai_engine
 from watermark import combine_extract, embed_metadata_signature, process_video_embed
 
 load_dotenv()
@@ -44,28 +46,7 @@ def file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def sample_phashes_video(path: Path, interval_sec: float = 2.0, max_samples: int = 5) -> list[str]:
-    cap = cv2.VideoCapture(str(path))
-    if not cap.isOpened():
-        return []
-    fps = cap.get(cv2.CAP_PROP_FPS) or 24.0
-    frame_interval = max(1, int(fps * interval_sec))
-    hashes = []
-    idx = 0
-    sample_count = 0
-    while sample_count < max_samples:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-        ok, frame = cap.read()
-        if not ok:
-            break
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        pil = Image.fromarray(rgb)
-        h = detect_mod.frame_phash_pil(pil)
-        hashes.append(str(h))
-        sample_count += 1
-        idx += frame_interval
-    cap.release()
-    return hashes
+
 
 
 def heatmap_base64(frame_a_bgr: np.ndarray, frame_b_bgr: np.ndarray) -> str:
@@ -139,8 +120,8 @@ def watermark():
 
     tmp_in.unlink(missing_ok=True)
 
-    # pHash samples on watermarked output
-    phashes = sample_phashes_video(out_path, interval_sec=2.0, max_samples=5)
+    # Action-Aware pHash samples on watermarked output
+    phashes, motion_curve = detect_mod.action_aware_sample_video(str(out_path), max_samples=5)
     file_hash = file_sha256(out_path)
     verification_hash = hashlib.sha256((file_hash + signature_hex).encode()).hexdigest()
 
@@ -185,8 +166,70 @@ def watermark():
             "video_info": info,
             "phash_samples": len(phashes),
             "heatmap_base64": hm,
+            "motion_curve": motion_curve,
         }
     )
+
+@app.route("/api/protect", methods=["POST"])
+def protect_omnimedia():
+    meta_raw = request.form.get("metadata") or "{}"
+    try:
+        meta = json.loads(meta_raw)
+    except json.JSONDecodeError:
+        meta = {}
+        
+    content_id = meta.get("content_id") or str(uuid.uuid4())
+    owner = meta.get("owner", "anonymous")
+    content_type = request.form.get("type", "video")
+    
+    file_hash = "0"*64
+    ai_vector = []
+    
+    if content_type == "text":
+        text_data = request.form.get("text_content", "")
+        if not text_data: return jsonify({"error": "No text"}), 400
+        file_hash = hashlib.sha256(text_data.encode()).hexdigest()
+        ai_vector = ai_engine.ai_core.get_text_embedding(text_data)
+        
+    elif content_type == "image":
+        if "image" not in request.files: return jsonify({"error": "No image"}), 400
+        f = request.files["image"]
+        img_np = np.frombuffer(f.read(), np.uint8)
+        frame = cv2.imdecode(img_np, cv2.IMREAD_COLOR)
+        file_hash = hashlib.sha256(img_np).hexdigest()
+        ai_vector = ai_engine.ai_core.get_image_embedding(frame)
+        
+    elif content_type == "video":
+        if "video" not in request.files: return jsonify({"error": "No video"}), 400
+        # Just use our existing route logic for Video demo purposes
+        return watermark()
+        
+    else:
+        return jsonify({"error": "Unknown type"}), 400
+
+    # Web3 Registration
+    web3_data = web_3_gateway.register_asset_web3(
+        file_hash, owner, {"content_id": content_id, "type": content_type}
+    )
+    
+    db.insert_content(
+        content_id=content_id, 
+        file_hash=file_hash, 
+        verification_hash=file_hash, 
+        signature_hex="N/A", 
+        owner=owner, 
+        phashes=[], 
+        created_at=time.time()
+    )
+
+    return jsonify({
+        "success": True,
+        "content_id": content_id,
+        "web3_receipt": web3_data,
+        "ai_vector_preview": ai_vector[:5] if len(ai_vector)>0 else [],
+        "content_hash": file_hash,
+        "type": content_type
+    })
 
 
 @app.route("/api/uploads/<path:name>", methods=["GET"])

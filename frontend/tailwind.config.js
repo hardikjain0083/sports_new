@@ -20,6 +20,7 @@ export default {
       },
       boxShadow: {
         glow: "0 0 40px rgba(0, 229, 160, 0.15)",
+        'glow-accent': "0 0 20px rgba(0, 229, 160, 0.4)",
       },
     },
   },

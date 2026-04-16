@@ -10,6 +10,8 @@ from typing import Any
 
 import imagehash
 import requests
+import cv2
+import numpy as np
 from PIL import Image
 
 
@@ -43,6 +45,79 @@ def compare_to_stored(stored_hex_list: list[str], suspect: imagehash.ImageHash) 
     max_bits = 16 * 16  # 256
     conf = max(0.0, min(100.0, (1.0 - best / max_bits) * 100))
     return best, conf
+
+def action_aware_sample_video(path: str, max_samples: int = 5) -> tuple[list[str], list[float]]:
+    """
+    Computes frame differences to find motion spikes, then samples
+    pHashes at the peak action frames.
+    Returns (hashes, motion_curve).
+    """
+    cap = cv2.VideoCapture(path)
+    if not cap.isOpened():
+        return [], []
+    
+    fps = cap.get(cv2.CAP_PROP_FPS) or 24.0
+    
+    motion_curve = []
+    prev_gray = None
+    frames = []
+    
+    idx = 0
+    # Read video and track motion
+    while True:
+        ok, frame = cap.read()
+        if not ok: break
+        
+        # Resize slightly for faster processing
+        small = cv2.resize(frame, (320, 240))
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        
+        if prev_gray is not None:
+            diff = cv2.absdiff(gray, prev_gray)
+            motion_curve.append(float(np.mean(diff)))
+        else:
+            motion_curve.append(0.0)
+            
+        prev_gray = gray
+        frames.append(frame)
+        idx += 1
+        # Limit to 3 mins to save memory
+        if idx > fps * 180: break
+
+    cap.release()
+
+    if not frames:
+        return [], []
+
+    # Find peaks for sampling
+    peaks = []
+    motion_sorted_indices = np.argsort(motion_curve)[::-1]
+    
+    min_dist = int(fps * 1.5) # Force 1.5s separation between hashes
+    for i in motion_sorted_indices:
+        if len(peaks) >= max_samples:
+            break
+        if not any(abs(i - p) < min_dist for p in peaks):
+            peaks.append(int(i))
+            
+    if len(peaks) < max_samples:
+        step = max(1, len(frames) // max_samples)
+        for i in range(0, len(frames), step):
+            if len(peaks) >= max_samples:
+                break
+            if i not in peaks:
+                peaks.append(i)
+                
+    peaks.sort()
+    
+    hashes = []
+    for p in peaks:
+        rgb = cv2.cvtColor(frames[p], cv2.COLOR_BGR2RGB)
+        pil = Image.fromarray(rgb)
+        h = frame_phash_pil(pil)
+        hashes.append(str(h))
+        
+    return hashes, motion_curve
 
 
 def youtube_search(

@@ -11,5 +11,18 @@
       "verification_hash": "f65b97c81fa2e2ee0351e88fcdc49007e0e21f6cb3f93984da5ce31b252d47ad"
     },
     "block_hash": "0f1934926c5b95f785bcc092da95b956ac7ca0d8dfda3ca1c806b899af9adea5"
+  },
+  {
+    "index": 1,
+    "timestamp": 1776363757,
+    "content_hash": "23646bc5aaaccc4993fa4bc2a7b1155f24c009048212779367907d5f14313f91",
+    "previous_hash": "0f1934926c5b95f785bcc092da95b956ac7ca0d8dfda3ca1c806b899af9adea5",
+    "metadata": {
+      "owner": "Demo Rights Holder",
+      "action": "register",
+      "content_id": "57538c47-9619-4675-89ff-c9e6b65853f0",
+      "verification_hash": "42b8790cc1c1ffc94705661afa5b46afd69c27c2ec011a90fbe447fe3aac6bde"
+    },
+    "block_hash": "268e9ae7ebdd7a6f59d77bb83736148afe644eff7b1c297d8b764b6d1819a8dc"
   }
 ]
